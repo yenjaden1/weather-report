@@ -1,9 +1,9 @@
 // ---------- Настройки ----------
 const DEFAULT_PHOTO = 'images/city.jpg';   // положите сюда своё фото
-const FPS_LIMIT = 30;                       // для обоев важно не грузить компьютер
+const FPS_LIMIT = 15;                       // для обоев важно не грузить компьютер
 const MAX_RAIN = 700;                       // максимум капель на Full HD
 const MAX_SNOW = 350;                       // максимум снежинок на Full HD
-
+const RAIN_ALPHA = [0.25, 0.38, 0.5];   // прозрачность трёх слоёв дождя (дальний, средний, ближний)
 
 // Что включено в каждой погоде (0..1)
 const WEATHER = {
@@ -57,7 +57,7 @@ function newDrop(initial) {
         y: initial ? Math.random() * window.innerHeight : -20,
         len: 8 + depth * 18,
         speed: 500 + depth * 700,
-        alpha: 0.2 + depth * 0.35
+        layer: Math.min(2, Math.floor(depth * 3))
     };
 }
 
@@ -106,12 +106,15 @@ function draw() {
 
     if (rain.length) {
         ctx.lineWidth = 1;
-        for (const d of rain) {                  // группируем по прозрачности не нужно: рисуем по одной
-            ctx.strokeStyle = `rgba(205, 220, 240, ${d.alpha})`;
+        for (let layer = 0; layer < 3; layer++) {
+            ctx.strokeStyle = `rgba(205, 220, 240, ${RAIN_ALPHA[layer]})`;
             ctx.beginPath();
-            ctx.moveTo(d.x, d.y);
-            ctx.lineTo(d.x - d.len * level.wind, d.y - d.len);
-            ctx.stroke();
+            for (const d of rain) {
+                if (d.layer !== layer) continue;       // рисуем только капли этого слоя
+                ctx.moveTo(d.x, d.y);
+                ctx.lineTo(d.x - d.len * level.wind, d.y - d.len);
+            }
+            ctx.stroke();                              // один вызов на целый слой
         }
     }
 
@@ -128,6 +131,9 @@ function draw() {
 
 // ---------- Главный цикл ----------
 let last = performance.now();
+let lastCloud = -1;
+let lastFog = -1;
+let wasDrawing = false;
 function frame(now) {
     requestAnimationFrame(frame);
     const elapsed = now - last;
@@ -145,10 +151,20 @@ function frame(now) {
 
     updateRain(dt, Math.round(MAX_RAIN * areaScale * level.rain));
     updateSnow(dt, Math.round(MAX_SNOW * areaScale * level.snow), now / 1000);
-    draw();
 
-    root.style.setProperty('--cloud', level.cloud.toFixed(3));
-    root.style.setProperty('--fog', level.fog.toFixed(3));
+    const hasParticles = rain.length > 0 || snow.length > 0;
+    if (hasParticles || wasDrawing) draw();   // последний кадр нужен, чтобы стереть остатки
+    wasDrawing = hasParticles;
+
+    if (Math.abs(level.cloud - lastCloud) > 0.002) {
+        root.style.setProperty('--cloud', level.cloud.toFixed(3));
+        lastCloud = level.cloud;
+    }
+    if (Math.abs(level.fog - lastFog) > 0.002) {
+        root.style.setProperty('--fog', level.fog.toFixed(3));
+        fogEl.style.display = level.fog < 0.01 ? 'none' : 'block';
+        lastFog = level.fog;
+    }
 }
 requestAnimationFrame(frame);
 
@@ -199,10 +215,96 @@ document.getElementById('photo').addEventListener('change', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
     if (e.key.toLowerCase() === 'h') panel.classList.toggle('hidden');
 });
 
-// ---------- Фото по умолчанию ----------
+//Фото по умолчанию
 const probe = new Image();
 probe.onload = () => { bg.style.backgroundImage = `url(${DEFAULT_PHOTO})`; };
-probe.src = DEFAULT_PHOTO;                   // если файла нет, остаётся запасной градиент
+probe.src = DEFAULT_PHOTO;
+
+
+
+//Реальная погода (Open-Meteo)
+const cityForm = document.getElementById('cityForm');
+const cityInput = document.getElementById('cityInput');
+const statusEl = document.getElementById('status');
+const REFRESH_MS = 15 * 60 * 1000;            // обновлять раз в 15 минут
+let currentCity = localStorage.getItem('city') || '';
+
+// Код погоды Open-Meteo - состояние из таблицы WEATHER
+function codeToWeather(code) {
+    if (code === 0 || code === 1) return 'clear';
+    if (code === 2 || code === 3) return 'cloudy';
+    if (code === 45 || code === 48) return 'fog';
+    if (code >= 51 && code <= 57) return 'drizzle';
+    if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+    if (code >= 95) return 'storm';
+    return 'cloudy';
+}
+
+// Название города - координаты
+async function findCity(name) {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=ru`;
+    const response = await fetch(url);
+    const data = await response.json();
+    if (!data.results || data.results.length === 0) return null;
+    return data.results[0];
+}
+
+// Координаты - текущая погода
+async function loadWeather(lat, lon) {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,temperature_2m,wind_speed_10m,is_day`;
+    const response = await fetch(url);
+    const data = await response.json();
+    return data.current;
+}
+
+// Включить погоду так, как будто пользователь нажал кнопку, но с реальным ветром
+function applyWeather(name, windSpeed) {
+    setActive('weatherButtons', document.querySelector(`#weatherButtons button[data-weather="${name}"]`));
+    setWeather(name);
+    target = { ...target, wind: Math.min(0.5, 0.05 + windSpeed / 100) };
+}
+
+async function updateFromCity(cityName) {
+    statusEl.textContent = 'Загрузка...';
+    try {
+        const city = await findCity(cityName);
+        if (!city) {
+            statusEl.textContent = 'Город не найден';
+            return;
+        }
+        const cur = await loadWeather(city.latitude, city.longitude);
+        const name = codeToWeather(cur.weather_code);
+        applyWeather(name, cur.wind_speed_10m);
+
+        const time = cur.is_day ? 'day' : 'night';
+        document.body.dataset.time = time;
+        setActive('timeButtons', document.querySelector(`#timeButtons button[data-time="${time}"]`));
+
+        statusEl.textContent = `${city.name}: ${Math.round(cur.temperature_2m)}°C, ${name}`;
+        currentCity = cityName;
+        localStorage.setItem('city', cityName);
+    } catch (err) {
+        statusEl.textContent = 'Нет связи с сервисом погоды';
+        console.error(err);
+    }
+}
+
+cityForm.addEventListener('submit', (e) => {
+    e.preventDefault();                          // не перезагружать страницу
+    const name = cityInput.value.trim();
+    if (name) updateFromCity(name);
+});
+
+setInterval(() => {
+    if (currentCity) updateFromCity(currentCity);
+}, REFRESH_MS);
+
+if (currentCity) {
+    cityInput.value = currentCity;
+    updateFromCity(currentCity);
+}

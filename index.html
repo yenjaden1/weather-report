@@ -8,6 +8,7 @@
 </head>
 <body data-time="day">
 <div id="bg"></div>
+<div id="clouds"></div>
 <div id="tint"></div>
 <div id="fog"></div>
 <canvas id="weather"></canvas>
@@ -31,14 +32,17 @@
     <label class="slider">Интенсивность
         <input type="range" id="intensity" min="0.1" max="1" step="0.05" value="0.7">
     </label>
+    <form class="row" id="cityForm">
+        <input type="text" id="cityInput" placeholder="Город, например Осло">
+        <button type="submit">Погода</button>
+    </form>
+    <div class="hint" id="status"></div>
     <div class="row">
         <label class="file">Своё фото
             <input type="file" id="photo" accept="image/*">
         </label>
         <span class="hint">Скрыть панель: клавиша H</span>
     </div>
-
-    
 </aside>
 
 <script src="script.js"></script>

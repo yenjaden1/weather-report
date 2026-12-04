@@ -18,7 +18,7 @@ html, body {
 }
 
 /* Слои сцены: фото -> тон времени суток -> туман -> частицы -> вспышка */
-#bg, #tint, #fog, #weather, #flash {
+#bg, #tint, #fog, #weather, #flash, #clouds {
     position: fixed;
     inset: 0;
     width: 100%;
@@ -31,7 +31,12 @@ html, body {
             linear-gradient(to top, #2b3a4a 0%, #5d7b95 45%, #a9c6dd 100%);
     background-size: cover;
     background-position: center;
-    filter: brightness(calc(1 - var(--cloud) * 0.38)) saturate(calc(1 - var(--cloud) * 0.55));
+}
+
+#clouds {
+    background: #3a4654;
+    opacity: calc(var(--cloud) * 0.4);
+    pointer-events: none;
 }
 
 #tint {
@@ -111,6 +116,19 @@ button:focus-visible, .file:focus-within, input[type="range"]:focus-visible {
 .slider { display: grid; gap: 4px; font-size: 14px; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
 .hint { font-size: 12px; opacity: 0.65; }
+
+#cityInput {
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 7px 10px;
+    min-width: 0;
+    flex: 1;
+}
+#cityInput:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
     #fog { animation: none; }
