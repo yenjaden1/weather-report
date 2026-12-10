@@ -1,0 +1,12 @@
+{
+  "name": "weather-wallpaper",
+  "version": "0.2.0",
+  "description": "Живые обои, реагирующие на погоду",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  }
+}

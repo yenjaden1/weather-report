@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+    <title>Живые обои</title>
+    <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<main>
+    <section>
+        <h2>Сцена</h2>
+        <div class="row" id="sceneButtons"></div>
+    </section>
+    <section>
+        <h2>Погода</h2>
+        <div class="row" id="weatherButtons"></div>
+        <label class="slider">Интенсивность
+            <input type="range" id="intensity" min="0.1" max="1" step="0.05" value="0.7">
+        </label>
+    </section>
+    <section>
+        <h2>Время суток</h2>
+        <div class="row" id="timeButtons">
+            <button data-time="day">День</button>
+            <button data-time="dusk">Закат</button>
+            <button data-time="night">Ночь</button>
+        </div>
+    </section>
+    <section>
+        <h2>Город</h2>
+        <form class="row" id="cityForm">
+            <input type="text" id="cityInput" placeholder="Город, например Осло">
+            <button type="submit">Погода</button>
+        </form>
+        <div class="hint" id="status"></div>
+    </section>
+    <section>
+        <label class="check">
+            <input type="checkbox" id="autoStart"> Запускать при входе в систему
+        </label>
+    </section>
+</main>
+
+<script src="../shared/config.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

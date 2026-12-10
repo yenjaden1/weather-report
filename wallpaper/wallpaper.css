@@ -1,0 +1,108 @@
+:root {
+    --cloud: 0;
+    --fog: 0;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #0c141e;
+}
+
+/* Слои сцены: фото -> облака -> тон времени суток -> туман -> частицы -> вспышка */
+#bg, #tint, #fog, #weather, #flash, #clouds, .photo {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#bg {
+    background: linear-gradient(to top, #2b3a4a 0%, #5d7b95 45%, #a9c6dd 100%);
+}
+
+.photo {
+    background-size: cover;
+    background-position: center;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+}
+.photo.visible { opacity: 1; }
+
+#weather { pointer-events: none; }
+
+/* Тон времени суток */
+#tint {
+    background-color: rgb(255, 255, 255);
+    mix-blend-mode: multiply;
+    transition: background-color 2.5s ease;
+    pointer-events: none;
+}
+body[data-time="dusk"]  #tint { background-color: rgb(255, 210, 175); }
+body[data-time="night"] #tint { background-color: rgb(125, 132, 155); }
+
+/* Облачность */
+#clouds {
+    background: linear-gradient(to bottom, rgb(84, 94, 106) 0%, rgb(138, 147, 156) 60%, rgb(192, 198, 203) 100%);
+    mix-blend-mode: multiply;
+    opacity: calc(var(--cloud) * 0.85);
+    pointer-events: none;
+}
+
+/* Туман */
+#fog {
+    opacity: calc(var(--fog) * 0.4);
+    pointer-events: none;
+    overflow: hidden;
+    background: linear-gradient(to top, rgba(232, 237, 240, 0.80) 0%, rgba(232, 237, 240, 0.40) 45%, rgba(232, 237, 240, 0.18) 100%);
+}
+#fog::before, #fog::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 6400px;
+    background-repeat: repeat-x;
+    background-size: 1600px 100%;
+    will-change: transform;
+}
+#fog::before {
+    background-image: url("../images/fog1.svg");
+    opacity: 0.8;
+    -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.12) 100%);
+    mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.12) 100%);
+    animation: fog-move 140s linear infinite;
+}
+#fog::after {
+    background-image: url("../images/fog2.svg");
+    opacity: 0.75;
+    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 90%);
+    mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 90%);
+    animation: fog-move 80s linear infinite;
+}
+@keyframes fog-move {
+    to { transform: translateX(-1600px); }
+}
+
+/* Молния */
+#flash {
+    background: linear-gradient(to bottom, rgba(228, 236, 255, 0.95), rgba(195, 208, 240, 0.35) 70%, rgba(195, 208, 240, 0.10));
+    opacity: 0;
+    pointer-events: none;
+}
+#flash.on { animation: flash 0.55s ease-out; }
+@keyframes flash {
+    0%   { opacity: 0.85; }
+    15%  { opacity: 0.1; }
+    30%  { opacity: 0.6; }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #fog::before, #fog::after { animation: none; }
+    #flash.on { animation-duration: 0.2s; }
+}
