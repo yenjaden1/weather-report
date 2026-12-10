@@ -20,4 +20,4 @@ cd weather-wallpaper
 npm install
 npm start
 
-by Sorokin Artem & Claud
+by Sorokin Artem & Claude
